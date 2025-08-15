@@ -15,42 +15,58 @@ function Formulaire() {
     prix_mensuel: "",
     date_paiement: "",
     transport: false,
-    prix_transport: 0
+    prix_transport: 0,
+    mois: "Septembre",
   });
 
   const [ajoutFait, setAjoutFait] = useState(false);
 
-  // Lorsqu'on sélectionne un élève depuis le select
+  // Quand on change le code Massar (input libre, on essaie de remplir nom/prenom/classe)
   const handleCodeMassarChange = (e) => {
-    const selectedCode = e.target.value;
-    const selectedEleve = eleves.find(el => el.code_massar === selectedCode);
+    const val = e.target.value.toUpperCase(); // optionnel: majuscules
 
-    if (selectedEleve) {
-      setFormData({
-        ...formData,
-        code_massar: selectedEleve.code_massar,
-        nom: selectedEleve.nom,
-        prenom: selectedEleve.prenom,
-        classe: selectedEleve.classe
-      });
+    // Chercher élève dans la liste (code_massar exact)
+    const eleveTrouve = eleves.find(
+      (el) => el.code_massar.toUpperCase() === val
+    );
+
+    if (eleveTrouve) {
+      setFormData((prev) => ({
+        ...prev,
+        code_massar: eleveTrouve.code_massar,
+        nom: eleveTrouve.nom,
+        prenom: eleveTrouve.prenom,
+        classe: eleveTrouve.classe,
+      }));
     } else {
-      setFormData({
-        ...formData,
-        code_massar: selectedCode,
+      // Reset seulement les champs élève si code non trouvé
+      setFormData((prev) => ({
+        ...prev,
+        code_massar: val,
         nom: "",
         prenom: "",
-        classe: ""
-      });
+        classe: "",
+      }));
     }
   };
 
-  // Gestion du changement pour les autres champs
+  // Gérer tous les autres changements (inputs)
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
-    setFormData({
-      ...formData,
-      [name]: type === "checkbox" ? checked : value
-    });
+
+    if (name === "transport") {
+      // Si on décoche transport, reset prix_transport à 0
+      setFormData((prev) => ({
+        ...prev,
+        transport: checked,
+        prix_transport: checked ? prev.prix_transport : 0,
+      }));
+    } else {
+      setFormData((prev) => ({
+        ...prev,
+        [name]: value,
+      }));
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -61,6 +77,7 @@ function Formulaire() {
       setAjoutFait(true);
     } catch (err) {
       alert("Erreur lors de l'ajout.");
+      console.error(err);
     }
   };
 
@@ -73,22 +90,17 @@ function Formulaire() {
         <div className="card-body">
           <form onSubmit={handleSubmit}>
             <div className="row">
-              {/* Code Massar avec select */}
+              {/* Code Massar (input libre) */}
               <div className="col-md-6 mb-3">
                 <label className="form-label">Code Massar</label>
-                <select
-                  className="form-select"
+                <input
+                  type="text"
+                  className="form-control"
                   value={formData.code_massar}
                   onChange={handleCodeMassarChange}
+                  placeholder="Rechercher un élève par Code Massar"
                   required
-                >
-                  <option value="">-- Sélectionner un élève --</option>
-                  {eleves.map((el) => (
-                    <option key={el.code_massar} value={el.code_massar}>
-                      {el.code_massar} - {el.nom} {el.prenom}
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
 
               {/* Nom */}
@@ -127,53 +139,50 @@ function Formulaire() {
                 />
               </div>
 
-              {/* Infos parent */}
-              <div className="col-md-6 mb-3">
-                <label className="form-label">Nom du parent</label>
-                <input
-                  name="parent_nom"
-                  className="form-control"
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-              <div className="col-md-6 mb-3">
-                <label className="form-label">Prénom du parent</label>
-                <input
-                  name="parent_prenom"
-                  className="form-control"
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-
-              {/* Prix inscription + mensuel + date */}
+              {/* Prix inscription */}
               <div className="col-md-4 mb-3">
                 <label className="form-label">Prix d’inscription (DH)</label>
                 <input
                   name="prix_inscription"
                   type="number"
                   className="form-control"
+                  value={formData.prix_inscription}
                   onChange={handleChange}
                   required
                 />
               </div>
+
+              {/* Prix mensuel */}
               <div className="col-md-4 mb-3">
                 <label className="form-label">Prix mensuel (DH)</label>
                 <input
                   name="prix_mensuel"
                   type="number"
                   className="form-control"
+                  value={formData.prix_mensuel}
                   onChange={handleChange}
                   required
                 />
               </div>
+
+              <div className="col-md-6 mb-3">
+  <label className="form-label">Mois</label>
+  <input
+    name="mois"
+    className="form-control"
+    value={formData.mois}
+    readOnly
+  />
+</div>
+
+              {/* Date de paiement */}
               <div className="col-md-4 mb-3">
                 <label className="form-label">Date de paiement</label>
                 <input
                   name="date_paiement"
                   type="date"
                   className="form-control"
+                  value={formData.date_paiement}
                   onChange={handleChange}
                   required
                 />
@@ -186,21 +195,27 @@ function Formulaire() {
                     type="checkbox"
                     className="form-check-input"
                     name="transport"
-                    onChange={handleChange}
                     id="transportCheck"
+                    checked={formData.transport}
+                    onChange={handleChange}
                   />
-                  <label className="form-check-label" htmlFor="transportCheck">
+                  <label
+                    className="form-check-label"
+                    htmlFor="transportCheck"
+                  >
                     Transport
                   </label>
                 </div>
               </div>
 
+              {/* Prix transport */}
               <div className="col-md-8 mb-3">
                 <label className="form-label">Prix transport (DH)</label>
                 <input
                   name="prix_transport"
                   type="number"
                   className="form-control"
+                  value={formData.prix_transport}
                   onChange={handleChange}
                   disabled={!formData.transport}
                   required={formData.transport}
@@ -217,7 +232,7 @@ function Formulaire() {
               {ajoutFait && (
                 <a
                   className="btn btn-primary"
-                  href={`http://localhost/backend/exportExcel.php?code_massar=${formData.code_massar}`}
+                  href={`http://localhost/backend/exportExcel.php?code_massar=${code_massar}`}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -225,7 +240,7 @@ function Formulaire() {
                 </a>
               )}
 
-              <Link to="/" className="btn btn-secondary">
+              <Link to="/Accueil" className="btn btn-secondary">
                 ← Retour
               </Link>
             </div>

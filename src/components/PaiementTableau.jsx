@@ -1,136 +1,114 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
+import { Link } from "react-router-dom";
+import { eleves } from "../service/Data";
 
-function PaiementTableau() {
-  const [classe, setClasse] = useState("");
-  const [mois, setMois] = useState("");
-  const [eleves, setEleves] = useState([]);
-  const [eleveSelectionne, setEleveSelectionne] = useState("");
-  const [tableau, setTableau] = useState([]);
+function PaiementsParCodeMassar() {
+  const [codeMassar, setCodeMassar] = useState("");
+  const [paiements, setPaiements] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  // Charger les paiements pour un élève
+  const fetchData = async (massar) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await axios.get(
+        `http://localhost/backend/get_eleves_by_classe.php?code_massar=${massar}`
+      );
+
+      if (Array.isArray(res.data)) {
+        setPaiements(res.data);
+      } else {
+        setPaiements([]);
+        setError("Données invalides reçues");
+      }
+    } catch (err) {
+      console.error(err);
+      setError("Erreur lors de la récupération des paiements.");
+      setPaiements([]);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    if (classe) {
-      axios
-        .get(`http://localhost/backend/get_eleves_by_classe.php?classe=${classe}`)
-        .then((res) => {
-          setEleves(res.data);
-          setEleveSelectionne("");
-        })
-        .catch((err) => {
-          console.error(err);
-          setEleves([]);
-        });
+    if (codeMassar.length >= 5) {
+      fetchData(codeMassar.toUpperCase());
+    } else {
+      setPaiements([]);
     }
-  }, [classe]);
+  }, [codeMassar]);
 
-  const handleAjouter = () => {
-    const eleve = eleves.find(e => e.code_massar === eleveSelectionne);
-    if (!eleve || !mois) return;
-
-    const montant = parseFloat(eleve.prix_mensuel) + (eleve.transport ? parseFloat(eleve.prix_transport) : 0);
-
-    setTableau(prev => [
-      ...prev,
-      {
-        code_massar: eleve.code_massar,
-        nom: eleve.nom,
-        prenom: eleve.prenom,
-        mois,
-        prix_mensuel: eleve.prix_mensuel,
-        transport: eleve.transport ? eleve.prix_transport : 0,
-        montant
-      }
-    ]);
-  };
-
-  const handleModifier = (index) => {
-    const newMois = prompt("Nouveau mois :", tableau[index].mois);
-    if (newMois) {
-      const copie = [...tableau];
-      copie[index].mois = newMois;
-      setTableau(copie);
-    }
-  };
+  const totalGeneral = paiements.reduce((acc, p) => {
+    const montant = parseFloat(p.montant_mois) || 0;
+    return acc + montant;
+  }, 0);
 
   return (
     <div className="container mt-4">
-      <h4 className="mb-3">Gestion des paiements</h4>
-      <div className="row mb-3">
-        <div className="col-md-3">
-          <label>Classe</label>
-          <select className="form-select" value={classe} onChange={handleCodeChange} required>
-                          <option value="">-- Sélectionner un élève --</option>
-                          {eleves.map((el) => (
-                            <option key={el.classe} value={el.classe}>
-                              {el.classe}
-                            </option>
-              ))}
-          </select>
-        </div>
+      <h4>Historique des Paiements par Élève</h4>
 
-        {classe && (
-          <>
-            <div className="col-md-3">
-              <label>Mois</label>
-              <select className="form-select" value={mois} onChange={(e) => setMois(e.target.value)}>
-                <option value="">-- Choisir un mois --</option>
-                {["Septembre", "Octobre", "Novembre", "Décembre", "Janvier", "Février", "Mars", "Avril", "Mai", "Juin"].map((m) => (
-                  <option key={m} value={m}>{m}</option>
-                ))}
-              </select>
-            </div>
-
-            <div className="col-md-3">
-              <label>Élève</label>
-              <select className="form-select" value={eleveSelectionne} onChange={(e) => setEleveSelectionne(e.target.value)}>
-                <option value="">-- Choisir un élève --</option>
-                {eleves.map((el) => (
-                  <option key={el.code_massar} value={el.code_massar}>
-                    {el.nom} {el.prenom}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="col-md-3 d-flex align-items-end">
-              <button className="btn btn-success w-100" onClick={handleAjouter}>Ajouter au tableau</button>
-            </div>
-          </>
-        )}
+      {/* Input de recherche par Code Massar */}
+      <div className="mb-3">
+        <label htmlFor="input-massar" className="form-label">Code Massar :</label>
+        <input
+          type="text"
+          id="input-massar"
+          className="form-control"
+          placeholder="Ex: D214171137"
+          value={codeMassar}
+          onChange={(e) => setCodeMassar(e.target.value)}
+        />
       </div>
 
-      {tableau.length > 0 && (
-        <table className="table table-bordered mt-4">
-          <thead className="table-light">
+      {loading && <p>Chargement...</p>}
+      {error && <div className="alert alert-danger">{error}</div>}
+
+      {!loading && !error && paiements.length > 0 && (
+        <table className="table table-bordered">
+          <thead>
             <tr>
+              <th>Code Massar</th>
               <th>Nom</th>
               <th>Prénom</th>
               <th>Mois</th>
-              <th>Mensuel (DH)</th>
-              <th>Transport (DH)</th>
-              <th>Total (DH)</th>
-              <th>Action</th>
+              <th>Montant</th>
             </tr>
           </thead>
           <tbody>
-            {tableau.map((row, i) => (
-              <tr key={i}>
-                <td>{row.nom}</td>
-                <td>{row.prenom}</td>
-                <td>{row.mois}</td>
-                <td>{row.prix_mensuel}</td>
-                <td>{row.transport}</td>
-                <td>{row.montant}</td>
-                <td>
-                  <button className="btn btn-warning btn-sm" onClick={() => handleModifier(i)}>Modifier Mois</button>
-                </td>
+            {paiements.map((p, idx)  => (
+              <tr key={`${p.code_massar}-${p.mois}-${idx}`}>
+                <td>{p.code_massar}</td>
+                <td>{p.nom}</td>
+                <td>{p.prenom}</td>
+                <td>{p.mois}</td>
+                <td>{p.montant_mois}</td>
               </tr>
             ))}
           </tbody>
+          <tfoot>
+            <tr>
+              <td colSpan="2" className="text-end fw-bold">Total payé</td>
+              <td className="fw-bold">{totalGeneral.toFixed(2)} DH</td>
+            </tr>
+          </tfoot>
         </table>
       )}
+
+      {!loading && !error && paiements.length === 0 && codeMassar.length >= 5 && (
+        <p>Aucun paiement trouvé pour ce Code Massar.</p>
+      )}
+
+      {/* Bouton retour */}
+      <div className="mt-4">
+        <Link to="/Accueil" className="btn btn-secondary">
+          ← Retour
+        </Link>
+      </div>
     </div>
   );
 }
 
-export default PaiementTableau;
+export default PaiementsParCodeMassar;

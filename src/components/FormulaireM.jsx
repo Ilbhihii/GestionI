@@ -8,26 +8,40 @@ function PaiementMensuelForm() {
   const [eleve, setEleve] = useState(null);
   const [mois, setMois] = useState('');
   const [montant, setMontant] = useState('');
+  const [moisDejaPayes, setMoisDejaPayes] = useState([]);
 
   const handleCodeChange = async (e) => {
-    const value = e.target.value;
+    const value = e.target.value.toUpperCase();
     setCodeMassar(value);
 
-    if (value.length >= 5) {
+    if (value.length >= 4) {
       try {
         const res = await axios.get(`http://localhost/backend/get_eleve.php?code_massar=${value}`);
         setEleve(res.data);
-        const total = parseFloat(res.data.prix_mensuel) + (res.data.transport ? parseFloat(res.data.prix_transport) : 0);
+
+        const total = parseFloat(res.data.prix_mensuel || 0) +
+          (res.data.prix_transport ? parseFloat(res.data.prix_transport) : 0);
         setMontant(total);
+
+        // Récupérer les mois déjà payés
+        const moisPayes = res.data.mois ? res.data.mois.split(',') : [];
+        setMoisDejaPayes(moisPayes);
       } catch (err) {
         setEleve(null);
-        alert("Élève introuvable !");
+        setMontant('');
+        setMoisDejaPayes([]);
       }
     }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (moisDejaPayes.includes(mois)) {
+      alert("Ce mois a déjà été payé !");
+      return;
+    }
+
     try {
       await axios.post("http://localhost/backend/ajouter_paiement.php", {
         code_massar: codeMassar,
@@ -48,17 +62,27 @@ function PaiementMensuelForm() {
         </div>
         <div className="card-body">
           <form onSubmit={handleSubmit}>
+            {/* Input avec datalist pour rechercher l’élève */}
             <div className="mb-3">
               <label className="form-label">Code Massar</label>
-              <select className="form-select" value={codeMassar} onChange={handleCodeChange} required >
-                <option value="">-- Sélectionner un élève --</option>
-                {eleves.map((el) => (<option key={el.code_massar} value={el.code_massar}>
+              <input
+                type="text"
+                className="form-control"
+                list="eleves-list"
+                value={codeMassar}
+                onChange={handleCodeChange}
+                placeholder="Rechercher un élève par Code Massar"
+              />
+              <datalist id="eleves-list">
+                {eleves.map((el) => (
+                  <option key={el.code_massar} value={el.code_massar}>
                     {el.code_massar} - {el.nom} {el.prenom}
-                    </option>
+                  </option>
                 ))}
-                </select>
+              </datalist>
             </div>
 
+            {/* Affichage des infos si élève trouvé */}
             {eleve && (
               <>
                 <div className="row">
@@ -78,10 +102,20 @@ function PaiementMensuelForm() {
 
                 <div className="mb-3">
                   <label className="form-label">Mois</label>
-                  <select className="form-select" value={mois} onChange={(e) => setMois(e.target.value)} required>
+                  <select
+                    className="form-select"
+                    value={mois}
+                    onChange={(e) => setMois(e.target.value)}
+                    required
+                  >
                     <option value="">Choisir un mois</option>
-                    {["Septembre", "Octobre", "Novembre", "Décembre", "Janvier", "Février", "Mars", "Avril", "Mai", "Juin"].map((m) => (
-                      <option key={m} value={m}>{m}</option>
+                    {[
+                      "Septembre", "Octobre", "Novembre", "Décembre",
+                      "Janvier", "Février", "Mars", "Avril", "Mai", "Juin"
+                    ].map((m) => (
+                      <option key={m} value={m} disabled={moisDejaPayes.includes(m)}>
+                        {m} {moisDejaPayes.includes(m) ? " (Déjà payé)" : ""}
+                      </option>
                     ))}
                   </select>
                 </div>
@@ -98,7 +132,9 @@ function PaiementMensuelForm() {
                 </div>
 
                 <div className="d-flex gap-3">
-                  <button type="submit" className="btn btn-success">Enregistrer Paiement</button>
+                  <button type="submit" className="btn btn-success">
+                    Enregistrer Paiement
+                  </button>
                   <a
                     href={`http://localhost/backend/export.php?code_massar=${codeMassar}`}
                     className="btn btn-primary"
@@ -112,7 +148,7 @@ function PaiementMensuelForm() {
             )}
 
             <div className="mt-4">
-              <Link to="/" className="btn btn-secondary">← Retour</Link>
+              <Link to="/Accueil" className="btn btn-secondary">← Retour</Link>
             </div>
           </form>
         </div>

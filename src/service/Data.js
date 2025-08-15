@@ -361,7 +361,7 @@ export const eleves = [
    nom: "الكرطي",
    prenom: "أمير",
    classe: "CE2"
- }
+ },
 
 // classe Cm1
 
